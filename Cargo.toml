@@ -1,0 +1,54 @@
+[package]
+name = "satmasker"
+version = "1.3.16"
+edition = "2024"
+description = "SatMasker - satellite trail masking for FITS / XISF astrophotography frames"
+license = "MIT"
+publish = false
+
+[dependencies]
+# ONNX Runtime bindings. load-dynamic: onnxruntime.dll / libonnxruntime.dylib is
+# loaded at run time from next to the executable (the DirectML build on
+# Windows), so nothing is downloaded or linked at build time.
+ort = { version = "=2.0.0-rc.14", default-features = false, features = ["std", "load-dynamic", "directml", "coreml", "api-24"] }
+quick-xml = "0.42"
+flate2 = "1.1"
+lz4_flex = "0.14"
+ruzstd = "0.9"
+clap = { version = "4.6", features = ["derive"] }
+rand = "0.10"
+anyhow = "1"
+# CPU work in parallel, on a low-priority pool (see src/parallel.rs).
+rayon = "1"
+# GUI
+eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "clipboard", "accesskit", "x11", "wayland"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
+rfd = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Cursor position during file drags (winit doesn't report it on macOS).
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSEvent", "NSScreen", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "objc2-core-foundation"] }
+
+[build-dependencies]
+# Embeds the app icon and version details into the Windows .exe files.
+winresource = "0.1"
+
+[[bin]]
+name = "SatMasker"
+path = "src/main.rs"
+
+[[bin]]
+name = "satmasker-cli"
+path = "src/bin/cli.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

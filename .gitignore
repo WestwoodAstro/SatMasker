@@ -1,0 +1,15 @@
+target/
+dist/
+installer/
+
+# ONNX Runtime binaries: download them (see README, Building from source)
+runtime/
+
+# Only the default model is kept in the repository; the Mac build makes the
+# half-precision copy itself.
+Models/*
+!Models/sat_20261023.onnx
+
+# macOS metadata
+.DS_Store
+._*
