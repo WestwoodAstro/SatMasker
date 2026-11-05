@@ -331,6 +331,10 @@ source code and the trained model in `Models/`.
 ## Credits
 
 SatMasker is by Loran Hughes ([WestwoodAstro.net](https://westwoodastro.net)).
+It was developed with the help of
+[Claude Code](https://claude.com/claude-code), Anthropic's AI coding
+assistant.
+
 It uses [ONNX Runtime](https://onnxruntime.ai) (MIT license), and
 [egui](https://github.com/emilk/egui) and many other open-source Rust
 libraries. ONNX Runtime's license and notices are in `packaging/licenses/`.
