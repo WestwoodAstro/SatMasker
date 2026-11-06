@@ -12,11 +12,9 @@ real data.
   metadata kept. Pixel data keeps its original type too, so a 16-bit frame
   stays 16-bit and the same size.
 - **GPU accelerated**: DirectML on any DirectX 12 GPU in Windows (the
-  highest performance GPU if you have more than one), CoreML on Apple Silicon Macs.
-  About 1.7 s per 26-megapixel frame (RTX 3080, saving to a fast drive):
-  while the GPU checks one frame, the next is read and the previous one is
-  written. A slow output drive adds to that: a nearly full SSD, a USB hard
-  drive or a network folder can take seconds to save some frames. SatMasker
+  highest performance GPU if you have more than one) and CoreML on Apple Silicon Macs.
+  While the GPU checks one frame, the next is read and the previous one is
+  written. SatMasker
   keeps a few finished frames waiting so short stalls don't hold up the GPU,
   but for the best speed save the cleaned frames to a fast internal drive
   with free space. The CPU work runs
@@ -90,11 +88,11 @@ Download the installer for your system from the Releases page.
 
 - **Windows 10/11 (64-bit):** run `SatMasker-<version>-setup.exe`. It
   installs for your user account without needing administrator rights, or
-  for all users if you choose. The installer isn't code-signed yet, so
+  for all users if you choose. The installer isn't code-signed, so
   Windows SmartScreen may show "Windows protected your PC": choose **More
   info → Run anyway**.
 - **macOS 12 or later, Apple Silicon:** open `SatMasker-<version>.dmg` and
-  drag SatMasker to Applications. The app isn't notarized yet:
+  drag SatMasker to Applications. The app isn't notarized:
   - macOS 14 and earlier: right-click SatMasker and choose **Open**.
   - macOS 15 and later: go to **System Settings → Privacy & Security** and
     click **Open Anyway**.
@@ -108,10 +106,10 @@ Download the installer for your system from the Releases page.
    trails** in the **Detection** card (off by default). Each trail is then
    followed as far as the frame still shows it, usually to the frame edges.
    A trail that really ends partway isn't masked any further. This setting may increase false detections.
-3. If you use a camera with amp glow, set a **Master dark** file
+3. If you use a camera that has amp glow, set a **Master dark** file
    (FITS or XISF) or a folder of dark frames which
    SatMasker will combine. It must match your subframes (camera, gain,
-   temperature, binning; a different exposure time is scaled). It is
+   temperature, binning; a different exposure time is scaled). The master dark is
    used for trail detection only. SatMasker subtracts it before looking for
    trails, but your cleaned frames are not dark-subtracted. Alternatively,
    run SatMasker on calibrated frames.
@@ -141,19 +139,17 @@ Download the installer for your system from the Releases page.
 **Coming back to a run later:** every run writes a log, `satmasker_<time>.log`
 (plain text), to the output folder. It records the input and output folders
 and every frame's result. Click **Open session…** at the top of the results
-pane or drop the log onto the window,to bring that run back: the results and
-folders fill in and **Review** works as before, including **Revert**, which
-is noted in the same log. **Start** is grayed out while a previous session
-is shown; click **Close session** to start a new run.
+pane or drop the log onto the window to bring that session back. the results and
+folders fill in and **Review** works as before, including **Revert**. **Start** is grayed out while a previous session
+is loaded. Click **Close session** to start a new run.
 
 Turn on **Watch input folder** to keep the session running while you image.
-Frames already in the folder are cleaned first; after that, each new frame is
-cleaned once your capture software has finished writing it. Every run also
+Frames already in the folder are checked for trails first, then each new frame is
+processed as soon as your capture software has finished writing it. Every run also
 writes a timestamped `satmasker_<time>.log` to the output folder.
 
-The app follows your system's light or dark setting; the button in the
-header switches between system, dark and light. To use a different model,
-click **Change…** or drop an `.onnx` file onto the window.
+To use a different machine learning model,
+click **Change…** or drop an `.onnx` file onto the window (updated models may be released in the future).
 
 ## Command line
 
