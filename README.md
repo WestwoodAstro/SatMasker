@@ -2,286 +2,266 @@
 
 # SatMasker
 
-SatMasker finds satellite trails in your astrophotography subframes and masks
-them out before you stack. A neural network scans each frame. Satelliite trail pixels, with a small margin for the
-trail's glow, are set to a value of zero in a copy of the frame. Your stacking software
-then ignores those pixels and the rest of the stack fills them in with
-real data.
+[![Release](https://img.shields.io/github/v/release/WestwoodAstro/SatMasker)](https://github.com/WestwoodAstro/SatMasker/releases)
+[![ License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-- **FITS and/or PixInsight XISF** in, the same format out, with all headers and
-  metadata kept. Pixel data keeps its original type too, so a 16-bit frame
-  stays 16-bit and the same size.
-- **GPU accelerated**: DirectML on any DirectX 12 GPU in Windows (the
-  highest performance GPU if you have more than one) and CoreML on Apple Silicon Macs.
-  While the GPU checks one frame, the next is read and the previous one is
-  written. SatMasker
-  keeps a few finished frames waiting so short stalls don't hold up the GPU,
-  but for the best speed save the cleaned frames to a fast internal drive
-  with free space. The CPU work runs
-  on a few low-priority threads, so capture software and other programs stay
-  responsive. Without a usable GPU it runs on the CPU (several times
-  slower), with the whole app at below-normal priority during a run.
-- **Faint, bright, wide and multiple trails**, including trails crossing
-  galaxies, star clusters and nebulae, with a low rate of false positive detections.
-- **Watch mode** cleans frames as your capture software saves them.
-- **Optional master dark** to compensate for amp glow and hot pixels. Subframes remain uncalibrated.
-- **Frame viewer and Review**: double-click any result to see the cleaned
-  frame with the masked pixels highlighted, or step through every frame of a
-  finished run. Revert any frame where something that wasn't a trail
-is masked.
-- **Desktop app and command-line tool**, for Windows 10/11 and macOS 12+.
+SatMasker finds satellite trails in astrophotography subframes and masks them before you stack.
+It writes a cleaned copy of each frame with the trail pixels set to zero, so your stacker can reject them.
+
+## Highlights
+
+- **Masks, never invents data.** Trail pixels become zero; every other pixel stays bit-for-bit identical.
+- **FITS or XISF in, the same format out.** Headers, metadata, bit depth, and image size are kept.
+- **Catches faint, wide, and crossing trails,** including trails over galaxies, clusters, and nebulae.
+- **GPU accelerated.** DirectML on Windows; CoreML on Apple Silicon, using the GPU or the Neural Engine.
+- **Watch mode** cleans each frame as your capture software saves it.
+- **Review and revert.** Step through every result and undo any frame with a false detection.
+- **Desktop app and command-line tool** for Windows 10/11 and macOS 12 or later.
 
 | | |
 |---|---|
-| ![SatMasker, dark theme](docs/screenshot-dark.png) | ![SatMasker, light theme](docs/screenshot-light.png) |
+| ![The SatMasker main window in the dark theme after a finished run](docs/screenshot-dark.png) | ![The SatMasker main window in the light theme after a finished run](docs/screenshot-light.png) |
 
-## Before and after
+*Figure 1: The main window after a run, in the dark and light themes.*
 
-![A 180 s subframe before and after SatMasker: the trail becomes a band of masked (zero) pixels](docs/before-after.png)
+## Overview
 
-A crop from a 180 s luminance subframe (ZWO ASI2600MM Pro), shown with the
-same stretch on both sides. On the right, every pixel the trail impacted is
-now set to 0 and shows as black. All other pixels are unchanged, bit for bit.
+SatMasker is a pre-processing utility for astrophotography subframes.
+A neural network scans each frame and gives every pixel a trail probability.
+SatMasker then keeps only straight-line detections and masks them, plus a 2 px margin for the trail's glow (Figure 2).
 
-## Why mask instead of remove?
+![A 180 s subframe before and after SatMasker: the trail becomes a band of masked, zero-valued pixels](docs/before-after.png)
 
-There are two ways to deal with a trail in a subframe:
+*Figure 2: A crop of a 180 s luminance subframe (ZWO ASI2600MM Pro), same stretch on both sides. The masked trail shows as black.*
 
-- **Removal** replaces the trail with an estimate of what was underneath it
-  by interpolating from neighboring pixels or by having an AI fill it in.
-  The frame looks clean, but those pixels are invented. They go into your
-  stack weighted the same as real data. Smooth patches, faint ghosts of the trail
-  or misplaced stars become a permanent part of the stacked image.
-- **Masking** marks the trail pixels as "no data"
-  (zero) and changes nothing else. At integration those pixels are left out,
-  and the other subframes, where the satellite wasn't, provide real signal
-  for that part of the sky. Every value in your final image comes from real
-  photons.
+### Why mask instead of remove?
 
-Why not rely on the stacker's pixel rejection alone? Sigma clipping catches many trails, but it works statistically. It can miss faint trails and
-the soft halo around bright ones and struggles when you have only a few
-subframes or several trails cross the same region. Masking tells the
-stacker exactly which pixels are bad, so nothing depends on the statistics.
+- **Removal** fills the trail with an estimate from nearby pixels or an AI model. Those invented values enter the stack at full weight.
+- **Masking** marks the trail as "no data." The other subframes supply real signal for that patch of sky.
+- **Pixel rejection alone** is statistical. It can miss faint trails and halos, especially with few subframes.
 
-SatMasker keeps you in control:
-
-- Your original frames are never modified; SatMasker writes cleaned copies
-  named `sat_<name>`.
-- Each copy records what was done in its FITS/XISF header: `TRAILCLN`, `TRAILPX` (how
-  many pixels were masked), `TRAILTHR` (threshold), and so on.
-
-**Stacking with masked frames:** your stacker needs to leave the zero-valued
-pixels out of the stack.
-
-- **PixInsight ImageIntegration:** check **Clip low range** in the
-  *Pixel Rejection (1)* section, and set **Range low** to 0 in
-  *Pixel Rejection (3)*. Every zero pixel is then rejected, whatever the
-  rejection algorithm.
-- **PixInsight WBPP:** these range settings aren't shown. The masked pixels
-  are still extreme low outliers, so the low-side pixel rejection (Sigma low,
-  Linear fit low, and so on) normally removes them.
-- **Other software:** check how it treats pixels with a value of 0.
+Masking tells the stacker exactly which pixels to ignore, so every value in the final image comes from real photons.
 
 ## Install
 
-Download the installer for your system from the Releases page.
+Download the installer for your system from the [Releases page](https://github.com/WestwoodAstro/SatMasker/releases).
 
-- **Windows 10/11 (64-bit):** run `SatMasker-<version>-setup.exe`. It
-  installs for your user account without needing administrator rights, or
-  for all users if you choose. The installer isn't code-signed, so
-  Windows SmartScreen may show "Windows protected your PC": choose **More
-  info → Run anyway**.
-- **macOS 12 or later, Apple Silicon:** open `SatMasker-<version>.dmg` and
-  drag SatMasker to Applications. The app isn't notarized:
-  - macOS 14 and earlier: right-click SatMasker and choose **Open**.
-  - macOS 15 and later: go to **System Settings → Privacy & Security** and
-    click **Open Anyway**.
+| System | Installer |
+|---|---|
+| Windows 10/11, 64-bit | Run `SatMasker-<version>-setup.exe`. Installs per user (no admin rights) or for all users. |
+| macOS 12 or later, Apple Silicon | Open `SatMasker-<version>.dmg` and drag SatMasker to **Applications**. |
 
-## Using the app
+> [!IMPORTANT]
+> Neither installer is code-signed, and the app isn't notarized.
+> **Windows:** if SmartScreen appears, choose **More info > Run anyway**.
+> **macOS 14 and earlier:** right-click the app and choose **Open**.
+> **macOS 15 and later:** click **Open Anyway** in **System Settings > Privacy & Security**.
 
-1. Choose the folder with your subframes (**Input**) and where the cleaned
-   copies should go (**Output**). Use Browse, or drop a folder onto either
-   field.
-2. If you want to detect faint trails, turn on **Enhance faint
-   trails** in the **Detection** card (off by default). Each trail is then
-   followed as far as the frame still shows it, usually to the frame edges.
-   A trail that really ends partway isn't masked any further. This setting may increase false detections.
-3. If you use a camera that has amp glow, set a **Master dark** file
-   (FITS or XISF) or a folder of dark frames which
-   SatMasker will combine. It must match your subframes (camera, gain,
-   temperature, binning; a different exposure time is scaled). The master dark is
-   used for trail detection only. SatMasker subtracts it before looking for
-   trails, but your cleaned frames are not dark-subtracted. Alternatively,
-   run SatMasker on calibrated frames.
-4. Press **Start**. The results table shows each frame as **Trail masked**
-   or **Clean**, with the number of pixels masked.
-5. Double-click a file name in the results to check what was masked. The
-   cleaned frame opens in a pop-up, stretched so faint detail shows, with
-   the masked pixels in red (uncheck **Highlight masked pixels** to see them
-   as the black, zero-valued pixels they are in the file). Close it with the
-   **X**, Esc, or a click outside it. Cleaning carries on while it's open.
-6. When the run is complete, press **Review** at the top of the results to
-   step through all the cleaned frames in the same viewer. Use the arrow
-   buttons or the ← / → keys; each frame shows its **Trail masked** or
-   **Clean** pill. On frames with a mask, a before / after slider compares
-   the original (left) with the cleaned frame (right): drag the divider, or
-   click anywhere on the image to move it there. Uncheck **Before / after**
-   to see the whole cleaned frame. Close it with the **X** or Esc. (In
-   watch mode, Review appears once you press Stop.)
-7. If SatMasker masked something that isn't a trail, press **Revert** in
-   the viewer. The cleaned copy (`sat_<name>`) is replaced by an exact copy
-   of the original frame and the frame is
-   marked **Reverted** in the viewer and the results. Your original frame
-   isn't touched, and the revert is noted in the run's log file.
+Start the app and check the status pill in the top-right corner:
 
-![Review with the before / after slider: the original trail on the left, the masked trail in red on the right](docs/screenshot-viewer.png)
+- **Ready · DirectML** or **Ready · CoreML** means the GPU is in use.
+- **Ready · CPU** means no usable GPU was found. Cleaning still works, several times slower.
 
-**Coming back to a run later:** every run writes a log, `satmasker_<time>.log`
-(plain text), to the output folder. It records the input and output folders
-and every frame's result. Click **Open session…** at the top of the results
-pane or drop the log onto the window to bring that session back. the results and
-folders fill in and **Review** works as before, including **Revert**. **Start** is grayed out while a previous session
-is loaded. Click **Close session** to start a new run.
+## Clean a folder of subframes
 
-Turn on **Watch input folder** to keep the session running while you image.
-Frames already in the folder are checked for trails first, then each new frame is
-processed as soon as your capture software has finished writing it. Every run also
-writes a timestamped `satmasker_<time>.log` to the output folder.
+1. Set **Input** to your subframe folder and **Output** to a folder for the cleaned copies.
+   Use **Browse**, or drop a folder onto either field.
+2. Optional: turn on **Enhance faint trails** in the **Detection** card.
+   Each trail is then followed as far as the frame still shows it. This can add false detections.
+3. Optional: set a **Master dark** if your camera has amp glow. See [Use a master dark](#use-a-master-dark).
+4. Click **Start**.
 
-To use a different machine learning model,
-click **Change…** or drop an `.onnx` file onto the window (updated models may be released in the future).
+Each frame appears in the results table as **Trail masked** or **Clean**, with its masked pixel count (Figure 1).
+The cleaned copies are named `sat_<original name>`. Your original frames are never modified.
+
+> [!TIP]
+> On a Mac, the first run with a model takes a few extra seconds.
+> SatMasker times the GPU and the Neural Engine, uses the faster one, and remembers the choice.
+
+## Check and fix the results
+
+1. Double-click a file name in the results to open the cleaned frame.
+   Masked pixels show in red. Clear **Highlight masked pixels** to see them as zeros.
+2. After the run, click **Review** at the top of the results to step through every frame.
+   Use the arrow buttons or the **←** / **→** keys.
+3. On masked frames, drag the **Before / after** divider, or click the image to move it (Figure 3).
+4. If something other than a trail was masked, click **Revert**.
+   SatMasker replaces the cleaned copy with an exact copy of the original and marks the frame **Reverted**.
+
+Close the viewer with the **X**, Esc, or a click outside it. Cleaning continues while the viewer is open.
+
+![The Review viewer with the before / after slider: the original trail on the left, the masked trail in red on the right](docs/screenshot-viewer.png)
+
+*Figure 3: Review, with the original on the left of the divider and the masked trail on the right.*
+
+## Stack the cleaned frames
+
+Your stacker must leave zero-valued pixels out of the stack.
+
+- **PixInsight ImageIntegration:** In **Pixel Rejection (1)**, select **Clip low range**.
+  In **Pixel Rejection (3)**, set **Range low** to `0`. Every zero pixel is then rejected.
+- **PixInsight WBPP:** These range settings aren't exposed.
+  The masked pixels are extreme low outliers, so low-side rejection normally removes them.
+- **Other software:** Check how it treats pixels with a value of zero.
+
+Each cleaned file records what was done in its header.
+For example, `TRAILCLN` marks a cleaned frame, `TRAILPX` holds the masked pixel count, and `TRAILTHR` holds the threshold.
+
+## Use a master dark
+
+Amp glow can look like a trail on uncalibrated frames. A master dark prevents that.
+
+- Set **Master dark** to a FITS or XISF master, or to a folder of darks for SatMasker to combine.
+- Match your subframes' camera, gain, temperature, and binning. A different exposure time is scaled.
+- The dark is used for detection only. Your cleaned frames are **not** dark-subtracted.
+
+You can skip the master dark if you run SatMasker on calibrated frames.
+
+## Watch mode and saved sessions
+
+- **Watch input folder** cleans the frames already in the folder, then each new frame once it's fully written.
+  In watch mode, **Review** appears after you click **Stop**.
+- Every run writes a plain-text log, `satmasker_<time>.log`, to the output folder.
+- To reopen a past run, click **Open session…** or drop its log onto the window.
+  Review and Revert work as before. Click **Close session** to start a new run.
+
+SatMasker ships with one bundled model. To use your own, click **Change…** or drop an `.onnx` file onto the window.
 
 ## Command line
 
-`satmasker-cli` (Windows: next to `SatMasker.exe`; macOS: inside
-`SatMasker.app/Contents/MacOS/`) does the same from a terminal or a script:
+`satmasker-cli` does the same job from a terminal or script.
+It's next to `SatMasker.exe` on Windows, and in `SatMasker.app/Contents/MacOS/` on macOS.
 
-```
-satmasker-cli -o cleaned  lights/                # every FITS / XISF file in a folder
-satmasker-cli -o cleaned  a.xisf b.fits          # specific files
-satmasker-cli -o cleaned  --extend verified lights/   # Enhance faint trails
-satmasker-cli -o cleaned  --dark darks/ lights/        # master dark (file or folder of darks)
+```bash
+satmasker-cli -o cleaned lights/                    # every FITS / XISF file in a folder
+satmasker-cli -o cleaned a.xisf b.fits              # specific files
+satmasker-cli -o cleaned --extend verified lights/  # Enhance faint trails
+satmasker-cli -o cleaned --dark darks/ lights/      # master dark (file or folder of darks)
 ```
 
-Run `satmasker-cli --help` for all options.
+It prints the inference backend and a timing summary:
+
+```text
+Inference backend: ONNX Runtime (CoreML, GPU, FP16)
+...
+Wall time: 3.6s for 3 frames = 1.18s per frame (stages overlapped)
+```
+
+Run `satmasker-cli --help` for all options, including `--threshold`, `--scales`, and `--threads`.
 
 ## How it works
 
-1. **Normalize.** Master dark (if defined) is subtracted first. Then any
-   row and column banding is removed: each row and column
-   offset is measured against the frame's large-scale background and
-   subtracted, so a slightly bright band isn't mistaken for a trail. Each 512 × 512 tile is then scaled
-   by its own background median and noise level (MAD) and very bright
-   values are compressed, so faint and saturated trails both fall in the
-   range the network was trained on.
-2. **Detect.** A neural network gives
-   every pixel a trail probability. Overlapping tiles are averaged, so there
-   are no seams.
-3. **Widen.** The frame is also run at 2× and 4× binning to catch the full
-   width of wide trails. Those passes may only extend a trail already found
-   at full resolution, which keeps galaxy disks from being masked.
-4. **Clean up.** The probability map is thresholded, small gaps along each
-   trail are closed, and broken segments of the same trail are joined
-   (Hough line detection). Short or round blobs are dropped and diffraction
-   spikes are ignored.
-5. **Keep straight lines only.** Each
-   detection is searched for straight lines. Only lines that are
-   straight to within a few pixels and at least 600 px long are kept. Shorter
-   lines are kept when they are very straight (within about a pixel) and at
-   least 400 px long, or 150 px when one end runs into the frame edge.
-6. **Enhance faint trails (optional).** SatMasker walks outward from where
-   the trail was found, adding up the brightness
-   in the trail's path and in the sky beside it. The mask goes as far as the
-   trail still stands out. Added up over hundreds of pixels, this sees
-   trails far too faint to show pixel by pixel.
-7. **Mask.** The trail mask is widened by 2 pixels to cover its halo, and
-   those pixels are set to 0 in a copy of the frame.
+1. **Normalize.** SatMasker subtracts the master dark, if set, and removes row and column banding.
+   It scales each 512 × 512 tile by its background median and noise (MAD, median absolute deviation).
+2. **Detect.** The network gives every pixel a trail probability. Overlapping tiles are averaged, so there are no seams.
+3. **Widen.** Passes at 2× and 4× binning catch the full width of wide trails.
+   They may only extend trails found at full resolution, which protects galaxy disks.
+4. **Clean up.** The map is thresholded at 0.5. Gaps are closed and broken segments are joined with Hough line detection.
+   Round blobs and diffraction spikes are dropped.
+5. **Keep straight lines.** A detection must be straight to within a few pixels and at least 600 px long.
+   Very straight lines qualify at 400 px, or 150 px if one end reaches the frame edge.
+6. **Enhance faint trails (optional).** SatMasker sums brightness along the trail's path and beside it, walking outward.
+   The mask stops where the trail no longer stands out from the sky.
+7. **Mask.** The mask grows by 2 px to cover the halo. Those pixels are set to zero in the copy.
 
-The network was trained on synthetic trails drawn over real subframes. They
-span faint to saturated brightness, thin to wide trails, and mixed
-with features it must learn to ignore.
+The network was trained on synthetic trails drawn over real subframes, from faint to saturated and thin to wide.
+
+### Performance
+
+The GPU runs one frame while the next is read and the previous one is written.
+CPU work runs on a few low-priority threads, so capture software stays responsive.
+
+| Mac | Seconds per 26 MP frame |
+|---|---|
+| M1 Pro (Neural Engine, chosen automatically) | 3.3 |
+| M5 Max (GPU, chosen automatically) | 1.2 |
+
+For the best speed, write the cleaned frames to a fast internal drive with free space.
 
 ## Limitations
 
-- Several frames are in memory at once while a run is going (four being worked on, plus up to three waiting to be saved): about 1.3 GB for 26-megapixel frames, more for larger sensors.
-- Tile-compressed FITS (`.fz`) isn't supported yet.
-- XISF images must be stored as attached data blocks. This is PixInsight's default, but images embedded inside the XISF header aren't read.
-- Color images are analyzed as a luminance channel and the same mask is applied to every channel. Images must be single-channel (mono, or not yet debayered).
-- Amp glow can be mistaken for trails on uncalibrated frames. Set a master dark or run SatMasker on calibrated frames.
-- A trail within about 0.3° of exactly horizontal or vertical is partly flattened by the banding removal process and may only be partly masked .
-- Very wide trails (more than about 20 px across) may be masked only partially.
- 
-- Short trails are kept only when they are very straight and at least 400 px long, or 150 px when one end reaches the frame edge. A shorter or less straight trail that lies entirely inside the frame isn't masked.
+- **Memory:** A run holds up to seven frames at once, about 1.3 GB for 26 MP frames.
+- **Formats:** Tile-compressed FITS (`.fz`) isn't supported.
+  XISF images must use attached data blocks (PixInsight's default).
+- **Color:** Images must be single-channel: mono, or not yet debayered.
+- **Amp glow:** It can be mistaken for a trail on uncalibrated frames. Use a master dark or calibrated frames.
+- **Near-horizontal or near-vertical trails:** Within about 0.3° of either axis, banding removal flattens them, so they may be partly masked.
+- **Very wide trails:** Trails wider than about 20 px may be partly masked.
+- **Short trails:** A trail shorter than 400 px that lies fully inside the frame isn't masked. The minimum is 150 px if it reaches an edge.
 
+## Build from source
 
-## Building from source
+### Prerequisites
 
-You need [Rust](https://rustup.rs) (stable) plus, on Windows, the Visual
-Studio C++ build tools, or on macOS, the Xcode command-line tools.
+- [Rust](https://rustup.rs), stable.
+- Windows: Visual Studio C++ build tools. macOS: Xcode command-line tools.
+- ONNX Runtime 1.24 in `runtime/`:
+  - Windows: `onnxruntime.dll`, `DirectML.dll`, and `onnxruntime_providers_shared.dll`, from the `onnxruntime-directml` 1.24 package.
+  - macOS: `libonnxruntime.dylib`, from the official `onnxruntime-osx-arm64` 1.24 release.
+- The default model, `Models/sat_20261023.onnx`.
 
-```
+### Build and test
+
+```bash
 cargo build --release
+cargo test --lib
 ```
 
-This builds `target/release/SatMasker` (the app) and
-`target/release/satmasker-cli`. Two sets of files must be in place:
+This builds `target/release/SatMasker` (the app) and `target/release/satmasker-cli`.
+The build copies the runtime next to them, so both run in place. The version comes from `Cargo.toml`.
 
-| Path | Contents |
-|---|---|
-| `Models/sat_20261023.onnx` | The trained network (the default model). |
-| `runtime/` | ONNX Runtime 1.24. Windows: `onnxruntime.dll`, `DirectML.dll`, `onnxruntime_providers_shared.dll` (from the `onnxruntime-directml` 1.24 package). macOS: `libonnxruntime.dylib` (from the official `onnxruntime-osx-arm64` 1.24 release). |
+### Build the installers
 
-The build copies the runtime next to the programs, so
-`target/release/SatMasker` runs as is.
+- **Windows**, with [Inno Setup 6](https://jrsoftware.org/isinfo.php). Writes `installer\SatMasker-<version>-setup.exe`:
 
-**Installers:**
-
-- **Windows**, with [Inno Setup 6](https://jrsoftware.org/isinfo.php):
-  ```
+  ```powershell
   powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1
   ```
-  Writes `installer\SatMasker-<version>-setup.exe`.
-- **macOS:**
-  ```
+
+- **macOS.** Writes `installer/SatMasker-<version>.dmg`:
+
+  ```bash
   bash packaging/build-mac.sh
   ```
-  Writes `installer/SatMasker-<version>.dmg`.
-  [packaging/MAC-BUILD.md](packaging/MAC-BUILD.md) walks through it step by
-  step, including signing and notarization.
 
-The version number comes from `Cargo.toml`. Run the unit tests with
-`cargo test --lib`.
+  The Mac build also bundles an FP16 (16-bit floating-point) copy of the model for the GPU and Neural Engine.
+  It creates the copy when missing, which needs Python with `onnx` and `onnxconverter-common`.
+  [packaging/MAC-BUILD.md](packaging/MAC-BUILD.md) covers the full process, including signing and notarization.
+
+To get the GPU / Neural Engine choice on a Mac with your own model, run `python packaging/make_fp16.py <model>.onnx`.
+Keep the resulting `<model>_fp16.onnx` next to the original.
 
 ### Project layout
 
-| Path | What it is |
+| Path | Contents |
 |---|---|
 | `src/main.rs`, `src/gui/` | Desktop app (egui / eframe) |
 | `src/bin/cli.rs` | Command-line tool |
-| `src/model.rs` | Model loading and GPU / CPU inference |
+| `src/model.rs` | Model loading, GPU / CPU inference, Mac speed test |
 | `src/pipeline.rs` | Normalization, tiling, multi-scale detection, mask building |
 | `src/morph.rs`, `src/hough.rs`, `src/spikes.rs` | Morphology, line bridging, diffraction-spike filter |
 | `src/lines.rs` | Straight-line filter (drops nebula filaments and dust lanes) |
-| `src/extend.rs` | Trail extension (to the edge, or following faint trails) |
-| `src/dark.rs` | Master dark for detection (load, or combine a folder of darks) |
-| `src/destripe.rs` | Row / column banding removal (for detection) |
-| `src/io.rs` | Cleaning one frame, and many with reading, detection and writing overlapped |
-| `src/parallel.rs` | Low-priority CPU thread pool, thread count |
+| `src/extend.rs` | Trail extension (Enhance faint trails) |
+| `src/dark.rs` | Master dark: load one, or combine a folder of darks |
+| `src/destripe.rs` | Row and column banding removal |
+| `src/io.rs` | Single-frame cleaning, and overlapped read / detect / write for batches |
+| `src/parallel.rs` | Low-priority CPU thread pool |
 | `src/fits.rs`, `src/xisf.rs` | FITS and XISF reading and writing |
 | `assets/` | App icons |
-| `packaging/` | Installer scripts and third-party license notices |
+| `packaging/` | Installer scripts, model tools, third-party license notices |
 
-## 
-## License
+## Feedback
 
-SatMasker is released under the [MIT License](LICENSE), which covers the
-source code and the trained model in `Models/`.
+Found a bug or have an idea? [Open an issue](https://github.com/WestwoodAstro/SatMasker/issues).
 
-## Credits
+
+## License and credits
+
+Copyright © 2026 Loran Hughes.
+
+SatMasker is released under the [MIT License](LICENSE), which covers the source code and the trained models in `Models/`.
 
 SatMasker is by Loran Hughes ([WestwoodAstro.net](https://westwoodastro.net)).
-It uses [ONNX Runtime](https://onnxruntime.ai) (MIT license), and
-[egui](https://github.com/emilk/egui) and many other open-source Rust
-libraries. ONNX Runtime's license and notices are in `packaging/licenses/`.
-The installers include those, plus a list of every Rust library with its
-license, in a `licenses` folder.
+It uses [ONNX Runtime](https://onnxruntime.ai) (MIT License), [egui](https://github.com/emilk/egui), and many other open-source Rust libraries.
+ONNX Runtime's license and notices are in `packaging/licenses/`.
+The installers include those notices and a list of every Rust library with its license.
